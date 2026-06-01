@@ -1,0 +1,31 @@
+name: iOS
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        run: swiftc App/Core.swift Tests/main.swift -o /tmp/test-core && /tmp/test-core
+  verify:
+    runs-on: macos-latest
+    needs: core-tests
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile simulator app
+        run: xcodebuild -project RapidGerman.xcodeproj -target RapidGerman -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO SYMROOT="$RUNNER_TEMP/build" build
+      - name: Package simulator app
+        run: ditto -c -k --keepParent "$RUNNER_TEMP/build/Debug-iphonesimulator/RapidGerman.app" Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RapidGerman-Simulator
+          path: Simulator.zip
